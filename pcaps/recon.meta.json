@@ -1,0 +1,36 @@
+{
+  "id": "recon",
+  "title": "Unauthenticated full parameter disclosure",
+  "objective": "recon",
+  "objective_met": true,
+  "benign": false,
+  "impact": "Discloses the aircraft's complete safety and tuning posture to any host that can reach the telemetry port, which is the targeting information every other attack here depends on.",
+  "mav_msgs": [
+    0,
+    21
+  ],
+  "mav_cmds": [],
+  "preconditions": [
+    "reachable MAVLink UDP endpoint"
+  ],
+  "expected_ack": "PARAM_VALUE(22) x param_count, no authentication challenge",
+  "class_ref": "MAVLink parameter protocol has no read authorisation",
+  "tags": [
+    "recon",
+    "information-disclosure",
+    "no-auth"
+  ],
+  "recorded_at": "2026-11-26T21:20:36+00:00",
+  "ctf_seed": "public",
+  "duration_seconds": 6.1,
+  "packets_attacker_to_vehicle": 4,
+  "packets_vehicle_to_attacker": 134,
+  "pcap": "recon.pcap",
+  "statustexts": [
+    "FLAG MAVCTF{recon_185c4b2ccf16}"
+  ],
+  "flags_captured": [
+    "recon"
+  ],
+  "error": null
+}

@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.log
+
+# pcaps/ is NOT ignored. The captures are the deliverable: they are what makes
+# the detections testable and the findings reviewable by someone who did not
+# run the attack. Keep them committed.

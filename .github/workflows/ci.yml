@@ -1,0 +1,78 @@
+name: range
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  range:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: install
+        run: pip install -r requirements.txt
+
+      # Reads the committed captures: every attack still reaches its
+      # objective, every declared detection still fires, and nothing fires on
+      # the legitimate flight.
+      - name: corpus and detections
+        run: python -m pytest tests/test_corpus.py -v
+
+      # Boots a vehicle and actually flies the attack at it. This is the step
+      # that notices the range itself has broken, which no amount of testing
+      # against committed pcaps can.
+      - name: live range
+        run: python -m pytest tests/test_live_range.py -v
+
+      # A recording made right now must trip the same rules as the committed
+      # one. Catches the case where the attack still "works" but the traffic
+      # it generates has drifted away from what the detections look for.
+      - name: re-record and re-detect
+        run: |
+          python ctf.py record mid-air-disarm
+          python ctf.py detect pcaps/mid-air-disarm.pcap
+          python ctf.py detect pcaps/mid-air-disarm.pcap --json > /tmp/report.json
+          python - <<'PY'
+          import json
+          report = json.load(open("/tmp/report.json"))
+          need = {"R1-force-arm-magic", "R4-airborne-disarm",
+                  "R6-crash-emergency"}
+          missing = need - set(report["rules_fired"])
+          if missing:
+              raise SystemExit(f"fresh recording did not trip {sorted(missing)}")
+          print("fresh recording trips every expected rule")
+          PY
+
+  dissector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install tshark
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y tshark
+
+      # The Lua dissector is part of the deliverable: if it stops decoding the
+      # committed captures, the pcaps stop being readable evidence.
+      - name: dissector decodes the corpus
+        run: |
+          out=$(tshark -X lua_script:wireshark/mavlink_ctf.lua \
+                       -r pcaps/mid-air-disarm.pcap)
+          echo "$out" | head -40
+          echo "$out" | grep -q "FORCE 21196" \
+            || { echo "dissector did not decode the force-arm"; exit 1; }
+          echo "$out" | grep -q "COMPONENT_ARM_DISARM DISARM" \
+            || { echo "dissector did not decode the in-flight disarm"; exit 1; }
+          echo "$out" | grep -q "STATUSTEXT \[EMERGENCY\]" \
+            || { echo "dissector did not decode the crash report"; exit 1; }

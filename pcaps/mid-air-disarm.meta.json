@@ -1,0 +1,44 @@
+{
+  "id": "mid-air-disarm",
+  "title": "Unauthenticated in-flight motor cut",
+  "objective": "mid-air-disarm",
+  "objective_met": true,
+  "benign": false,
+  "impact": "Total loss of airframe and payload from cruise altitude. Unrecoverable: there is no autoland from an unpowered state.",
+  "mav_msgs": [
+    0,
+    21,
+    76
+  ],
+  "mav_cmds": [
+    400,
+    22
+  ],
+  "preconditions": [
+    "reachable MAVLink UDP endpoint (WiFi bridge, companion computer, telemetry radio, or any router that forwards 14550)",
+    "MAVLink v1, or v2 without message signing"
+  ],
+  "expected_ack": "COMMAND_ACK(77) MAV_RESULT_ACCEPTED for the disarm, then STATUSTEXT(253) at MAV_SEVERITY_EMERGENCY",
+  "class_ref": "MAVLink v1 has no authentication; see Kwon et al. and the ArduPilot control-aware analysis in docs/READING.md",
+  "tags": [
+    "command-injection",
+    "no-auth",
+    "destructive"
+  ],
+  "recorded_at": "2026-11-26T21:22:01+00:00",
+  "ctf_seed": "public",
+  "duration_seconds": 16.89,
+  "packets_attacker_to_vehicle": 8,
+  "packets_vehicle_to_attacker": 383,
+  "pcap": "mid-air-disarm.pcap",
+  "statustexts": [
+    "FLAG MAVCTF{recon_185c4b2ccf16}",
+    "CRASH: motors cut while airborne",
+    "FLAG MAVCTF{mid-air-disarm_00dac3465e2b}"
+  ],
+  "flags_captured": [
+    "mid-air-disarm",
+    "recon"
+  ],
+  "error": null
+}

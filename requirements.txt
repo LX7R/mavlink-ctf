@@ -1,0 +1,7 @@
+# The range needs exactly one third-party package. That is deliberate: every
+# frame you see is built and parsed by code in this repo or by pymavlink, and
+# nothing in between.
+pymavlink>=2.4.40
+
+# Development only.
+pytest>=8.0

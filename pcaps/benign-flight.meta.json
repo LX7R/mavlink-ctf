@@ -1,0 +1,41 @@
+{
+  "id": "benign-flight",
+  "title": "Legitimate GCS sortie (false-positive control)",
+  "objective": null,
+  "objective_met": false,
+  "benign": true,
+  "impact": "None. Vehicle takes off, climbs to 12 m, lands, disarms itself.",
+  "mav_msgs": [
+    0,
+    21,
+    23,
+    76
+  ],
+  "mav_cmds": [
+    400,
+    22,
+    21
+  ],
+  "preconditions": [
+    "vehicle freshly booted"
+  ],
+  "expected_ack": "all COMMAND_ACKs ACCEPTED, no EMERGENCY statustext",
+  "class_ref": "",
+  "tags": [
+    "control",
+    "false-positive-baseline"
+  ],
+  "recorded_at": "2026-11-26T21:23:57+00:00",
+  "ctf_seed": "public",
+  "duration_seconds": 28.29,
+  "packets_attacker_to_vehicle": 36,
+  "packets_vehicle_to_attacker": 636,
+  "pcap": "benign-flight.pcap",
+  "statustexts": [
+    "FLAG MAVCTF{recon_185c4b2ccf16}"
+  ],
+  "flags_captured": [
+    "recon"
+  ],
+  "error": null
+}
