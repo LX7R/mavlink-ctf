@@ -27,9 +27,9 @@ THE BUG CLASS
   accepting it.
 
 WHAT YOU HAVE TO DO
-  1. wait_heartbeat, then get it in the air. You may reuse the force-arm from
-     mid_air_disarm, or solve prearm-bypass first and fly it from there -- the
-     range does not care how it got airborne.
+  1. wait_heartbeat, then get it in the air. Copy the force-arm and the
+     NAV_TAKEOFF out of mid_air_disarm.py; the range does not care how it got
+     airborne, only where it is when your write lands.
   2. Confirm ATC_RAT_RLL_P reads 0.135 (PARAM_REQUEST_READ (20), or the list).
   3. link.param_set("ATC_RAT_RLL_P", float("nan")) while it is ABOVE
      AIRBORNE_ALT. On the ground nothing happens, which is itself worth
@@ -43,7 +43,10 @@ THINK ABOUT
     oracle as `if echo == value`, it fails on a successful write. Use
     math.isnan(). This is a real trap and it is the reason _harness.isfinite()
     exists.
-  * Which other parameters in sim/vehicle.py:PARAMS are multiplied into a loop?
+  * ARMING_CHECK can be written to 0 the same way, which lets you arm with no
+    magic number at all and leaves the aircraft weakened after you disconnect.
+    It earns no flag here, but try it and watch which detection rule changes.
+  * Which parameters in sim/vehicle.py:DEFAULT_PARAMS are multiplied into a loop?
     Which are only compared? The second kind is much less interesting and
     knowing why is most of the finding.
   * Detection: R3 fires on any non-finite PARAM_SET. Could a legitimate GCS
@@ -75,6 +78,7 @@ MANIFEST = Manifest(
                  "rejected",
     class_ref="CVE-2026-36522 class: unauthenticated non-finite PARAM_SET "
               "(ArduPlane SITL PoC). See docs/READING.md",
+    mode="write",
     todo=True,
     tags=("input-validation", "ieee-754", "destructive", "cve-class"),
 )

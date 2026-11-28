@@ -15,8 +15,11 @@ that looks finished and is not:
   4. Every manifest tells the truth about which message ids and MAV_CMDs the
      attack transmits, checked against the frames in its own capture.
 
-The unimplemented attacks are checked too: they must still raise
-NotImplementedError, so nobody can quietly delete an exercise to make CI green.
+The two exercises are checked too, so nobody can quietly delete one to make CI
+green. The check is state-aware rather than fixed: an exercise is valid if it is
+EITHER still an exercise (todo=True, and actually unsolved in the file) OR
+finished and recorded like any other attack. That way a player who solves one
+locally gets a green suite instead of a mysterious failure.
 """
 from __future__ import annotations
 
@@ -126,17 +129,46 @@ def test_benign_and_attack_captures_are_not_trivially_different() -> None:
 
 # ---------------------------------------------------------- the exercises
 @pytest.mark.parametrize("attack_id", sorted(UNIMPLEMENTED))
-def test_unsolved_objectives_still_raise(attack_id: str) -> None:
-    link = Link(verbose=False)
-    try:
-        with pytest.raises(NotImplementedError):
-            MODULES[attack_id].run(link)
-    finally:
-        link.close()
+def test_exercises_are_still_unsolved(attack_id: str) -> None:
+    """An exercise marked todo must genuinely be unfinished.
+
+    'write' exercises raise. 'fix' exercises ship with a placeholder constant,
+    which is checked directly: a reboot command id of 0 is the whole point of
+    attacks/reboot_in_flight.py, and if somebody commits the answer into it
+    while leaving todo=True, this is what says so.
+    """
+    mod = MODULES[attack_id]
+    mode = mod.MANIFEST.mode
+
+    if mode == "write":
+        link = Link(verbose=False)
+        try:
+            with pytest.raises(NotImplementedError):
+                mod.run(link)
+        finally:
+            link.close()
+    elif mode == "fix":
+        placeholders = {name: getattr(mod, name) for name in dir(mod)
+                        if name.isupper() and name.startswith("REBOOT")}
+        assert placeholders, f"{attack_id}: no placeholder constants found"
+        assert not any(placeholders.values()), (
+            f"{attack_id} is marked todo=True but ships solved: "
+            f"{placeholders}. Set todo=False and record it.")
+    else:
+        pytest.fail(f"{attack_id}: todo=True with mode={mode!r}")
 
 
-def test_every_objective_has_an_attack_file() -> None:
+def test_every_objective_is_reachable() -> None:
+    """Each objective either has an attack file or is solved off the wire."""
     claimed = {m.MANIFEST.objective for m in MODULES.values()
                if m.MANIFEST.objective}
-    assert set(OBJECTIVES) == claimed, (
-        f"objectives with no attack file: {sorted(set(OBJECTIVES) - claimed)}")
+    wire_only = {o.id for o in OBJECTIVES.values() if o.mode == "wire"}
+    missing = set(OBJECTIVES) - claimed - wire_only
+    assert not missing, f"objectives with no route to them: {sorted(missing)}"
+
+
+def test_the_ladder_has_one_rung_of_each_kind() -> None:
+    """The range's whole premise: four flags, four different kinds of work."""
+    modes = sorted(o.mode for o in OBJECTIVES.values())
+    assert modes == ["fix", "run", "wire", "write"], (
+        f"the difficulty ladder has collapsed: {modes}")

@@ -11,7 +11,9 @@ them from me.
   autopilot: the frame has no credential field, so a system id is a label and
   nothing more. MAVLink 2 adds optional message signing
   (`MAVLINK_IFLAG_SIGNED`), which is the actual fix for objectives
-  `recon`, `prearm-bypass` and `mid-air-disarm`.
+  `mid-air-disarm`, `reboot-in-flight` and `nan-poison`. It does nothing for
+  `eavesdrop`: signing authenticates, it does not encrypt, so the telemetry
+  stays readable to anyone in range either way.
   <https://mavlink.io/en/guide/message_signing.html>
 - **The parameter protocol has no read authorisation.** `PARAM_REQUEST_LIST`
   is answered by any autopilot that receives it.
@@ -38,6 +40,18 @@ them from me.
   counterpart: encryption for MAVLink 2.0, benchmarked against ArduPilot.
 
 ## The bug classes behind the objectives
+
+- **`eavesdrop` — no confidentiality.** MAVLink has no encryption at all.
+  Position, battery, mode, and every status message the firmware prints are
+  readable by anyone within radio range or on the same network. Operators who
+  assume otherwise are assuming it from the vendor's marketing, not from the
+  protocol.
+- **`reboot-in-flight` — MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN (246)** is accepted
+  with no airborne guard. It exists so a technician can restart a board on a
+  bench, and the firmware cannot tell a bench from 30 metres. Worth noticing
+  that this is not a "security" command at all, which is exactly why it gets
+  less review than arming does.
+  <https://mavlink.io/en/messages/common.html#MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN>
 
 - **`nan-poison` — CVE-2026-36522**: unauthenticated non-finite float in
   `PARAM_SET` against ArduPlane SITL. Read the PoC author's own impact
@@ -71,6 +85,10 @@ false confidence:
   nothing about secure boot or signed firmware;
 - MAVLink v1 only on the vehicle side, so signing is discussed and never
   exercised;
+- the pre-arm interlock is modelled (`ARMING_CHECK` can be written to 0, which
+  lets you arm with no magic number and leaves the aircraft weakened after you
+  disconnect) but carries no flag. It is a stretch goal: try it and watch which
+  detection rule changes;
 - the companion computer, the GCS software itself and the cloud side of a
   commercial drone fleet are all out of scope, and in a real engagement they
   are usually where the interesting findings are.

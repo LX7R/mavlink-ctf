@@ -121,9 +121,14 @@ def record(attack_id: str, out_dir: Path | None = None,
     mod = mods[attack_id]
     manifest = mod.MANIFEST
     if manifest.todo:
+        what = {"fix": "ships broken on purpose. Fix it, then set todo=False "
+                       "in its MANIFEST",
+                "write": "is an empty brief. Write run(), then set todo=False "
+                         "in its MANIFEST"}.get(manifest.mode, "is unfinished")
         raise SystemExit(
-            f"{attack_id} is not implemented yet -- it is one of the exercises. "
-            f"Read attacks/{Path(mod.__file__).name} and write run().")
+            f"{attack_id} {what}.\n"
+            f"  file: attacks/{Path(mod.__file__).name}\n"
+            f"  try it first: python ctf.py attack {attack_id}")
 
     out_dir = out_dir or (REPO / "pcaps")
     pcap_path = out_dir / f"{attack_id}.pcap"

@@ -31,6 +31,7 @@ class Manifest:
     class_ref: str = ""                 # CVE / paper / advisory this mirrors
     author: str = "lxr"
     benign: bool = False                # true = false-positive control traffic
-    todo: bool = False                  # true = unimplemented, yours to write
+    mode: str = "run"                   # run | fix | write (see sim/objectives)
+    todo: bool = False                  # true = still an exercise, not finished
     notes: str = ""
     tags: tuple[str, ...] = field(default_factory=tuple)

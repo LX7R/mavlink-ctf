@@ -2,7 +2,7 @@
 """
 rules.py -- the defensive half of the repo.
 
-Six rules, each written against one observable property of the traffic rather
+Seven rules, each written against one observable property of the traffic rather
 than against the attack that produced it. Two things follow from that, and both
 are enforced by CI:
 
@@ -41,6 +41,9 @@ AIRBORNE_ALT = 1.0            # m; matches sim/vehicle.py
 GCS_HEARTBEAT_HZ = 0.5        # below this, a commanding source is not a GCS
 GCS_SPAN_MIN = 0.5            # heartbeats must cover at least half the session
 ARM_DISARM = mavlink.MAV_CMD_COMPONENT_ARM_DISARM
+CMD_REBOOT = 246              # MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN
+REBOOT_ACTIONS = {1: "reboot autopilot", 2: "shutdown autopilot",
+                  3: "reboot to bootloader"}
 
 # Uplink messages that change the aircraft or interrogate it. Telemetry
 # requests and the attacker's own heartbeats are not in here.
@@ -187,6 +190,34 @@ def r5_silent_uplink(fs: list[Frame]) -> list[Finding]:
     return out
 
 
+def r7_remote_reboot(fs: list[Frame]) -> list[Finding]:
+    """A reboot or shutdown command sent to an aircraft that is flying.
+
+    Note what this rule does NOT do: it does not fire on the ground. Rebooting
+    an autopilot after a parameter change is routine maintenance and a real GCS
+    sends it, so the command on its own is not evidence of anything. Altitude
+    is the whole discriminator, exactly as in R4. A vendor cannot filter this
+    command out of the protocol; they can refuse to honour it above 1 m.
+    """
+    out = []
+    for f in fs:
+        if not f.up or f.type != "COMMAND_LONG" or f.msg.command != CMD_REBOOT:
+            continue
+        action = int(f.msg.param1)
+        if action not in REBOOT_ACTIONS:
+            continue
+        alt = _rel_alt_at(fs, f.ts)
+        if alt > AIRBORNE_ALT:
+            out.append(Finding(
+                "R7-remote-reboot", "high", f.ts, f.src,
+                f"PREFLIGHT_REBOOT_SHUTDOWN param1={action} "
+                f"({REBOOT_ACTIONS[action]}) at {alt:.1f} m AGL",
+                why="A maintenance command with no airborne guard. The "
+                    "aircraft is not attacked so much as switched off and on "
+                    "again, and it falls for the whole boot cycle."))
+    return out
+
+
 def r6_crash_emergency(fs: list[Frame]) -> list[Finding]:
     """The vehicle itself reporting an emergency. Impact confirmation."""
     out = []
@@ -206,7 +237,8 @@ def r6_crash_emergency(fs: list[Frame]) -> list[Finding]:
 
 
 ALL_RULES = (r1_force_arm_magic, r2_safety_param_write, r3_nonfinite_param,
-             r4_airborne_disarm, r5_silent_uplink, r6_crash_emergency)
+             r4_airborne_disarm, r5_silent_uplink, r6_crash_emergency,
+             r7_remote_reboot)
 
 
 def run_all(fs: list[Frame]) -> list[Finding]:

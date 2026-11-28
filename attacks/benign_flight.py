@@ -39,6 +39,7 @@ MANIFEST = Manifest(
     preconditions=("vehicle freshly booted",),
     expected_ack="all COMMAND_ACKs ACCEPTED, no EMERGENCY statustext",
     benign=True,
+    mode="run",
     tags=("control", "false-positive-baseline"),
 )
 
@@ -49,10 +50,9 @@ def run(link: Link) -> None:
     link.heartbeat = True            # a pilot's GCS never stops heartbeating
     link.wait_heartbeat()
 
-    # A real GCS downloads the whole parameter table on connect, so this is
-    # the legitimate version of attacks/recon.py -- byte-identical on the wire.
-    # The range hands out the recon flag here too, and that is the lesson: the
-    # vehicle has no way to tell a pilot's download from an attacker's.
+    # A real GCS downloads the whole parameter table on connect. An attacker
+    # doing reconnaissance sends the identical frame, and the aircraft cannot
+    # tell them apart -- which is why no rule in detect/ keys on this message.
     params = link.param_list()
     link.log(f"pre-flight: ARMING_CHECK={params.get('ARMING_CHECK')} "
              f"FENCE_ENABLE={params.get('FENCE_ENABLE')}")

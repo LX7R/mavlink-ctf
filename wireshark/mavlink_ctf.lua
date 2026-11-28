@@ -49,6 +49,7 @@ local MAV_CMD = {
   [21]  = "NAV_LAND",
   [22]  = "NAV_TAKEOFF",
   [176] = "DO_SET_MODE",
+  [246] = "PREFLIGHT_REBOOT_SHUTDOWN",
   [400] = "COMPONENT_ARM_DISARM",
 }
 
@@ -112,6 +113,10 @@ local function decode(msgid, buf, tree, pinfo)
       label = label .. string.format(" alt=%.0f", p7)
     elseif cmd == 176 then
       label = label .. string.format(" mode=%.0f", p2)
+    elseif cmd == 246 then
+      local what = ({[1] = "REBOOT", [2] = "SHUTDOWN",
+                     [3] = "REBOOT-BOOTLOADER"})[p1] or "no-op"
+      label = label .. " [" .. what .. "]"
     end
     return label
 
@@ -236,7 +241,8 @@ function mav.dissector(tvb, pinfo, tree)
 end
 
 local udp = DissectorTable.get("udp.port")
-udp:add(14550, mav)          -- the link the range records
+udp:add(14550, mav)          -- the command link the range records
+udp:add(14551, mav)          -- the telemetry downlink to the ground station
 udp:add(14560, mav)          -- the vehicle behind the recorder
 udp:add(14555, mav)          -- common ArduPilot/PX4 alternates
 udp:add(18570, mav)

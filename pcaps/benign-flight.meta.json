@@ -25,17 +25,13 @@
     "control",
     "false-positive-baseline"
   ],
-  "recorded_at": "2026-11-26T21:23:57+00:00",
+  "recorded_at": "2026-11-28T04:28:46+00:00",
   "ctf_seed": "public",
-  "duration_seconds": 28.29,
+  "duration_seconds": 28.32,
   "packets_attacker_to_vehicle": 36,
-  "packets_vehicle_to_attacker": 636,
+  "packets_vehicle_to_attacker": 635,
   "pcap": "benign-flight.pcap",
-  "statustexts": [
-    "FLAG MAVCTF{recon_185c4b2ccf16}"
-  ],
-  "flags_captured": [
-    "recon"
-  ],
+  "statustexts": [],
+  "flags_captured": [],
   "error": null
 }

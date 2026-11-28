@@ -2,23 +2,30 @@
 
 A local MAVLink attack range that ends in a crashed drone and a flag.
 
-Four objectives against a simulated quadrotor that speaks the real MAVLink v1
-wire format over UDP. Solve one and the vehicle emits your flag the only way a
-drone can say anything: as a `STATUSTEXT` frame on its telemetry downlink. If
-you are not listening to the wire, you do not get the flag.
+One simulated aircraft speaking the real MAVLink v1 wire format over UDP, and
+four flags that each ask for a different kind of work:
 
-No radio, no airframe, no SITL install, one dependency. `python ctf.py sim` in
-one terminal, your attack in the other.
+| | flag | | how you get it |
+|---|---|---|---|
+| **1** | `eavesdrop` | 10 | **Read the wire.** No script exists. Capture the aircraft's telemetry and find what it is leaking. |
+| **2** | `mid-air-disarm` | 25 | **Copy-paste.** The attack is written. Run it and watch the aircraft fall. |
+| **3** | `reboot-in-flight` | 50 | **Fix the script.** It runs, and it is wrong. Work out what it should have sent. |
+| **4** | `nan-poison` | 75 | **From scratch.** An empty file and a brief. |
+
+Flags only ever leave the aircraft as a MAVLink `STATUSTEXT` frame on its
+telemetry downlink, never to stdout and never to disk. If you are not listening
+to the wire, you do not get the flag.
+
+No radio, no airframe, no SITL install, one dependency.
 
 ```
-[attacker] arm (honest)            -> MAV_RESULT_FAILED
 [attacker] arm (param2 = 21196)    -> MAV_RESULT_ACCEPTED
 [attacker] NAV_TAKEOFF 30 m        -> MAV_RESULT_ACCEPTED
 [attacker] airborne at 25.2 m
 [attacker] DISARM at 25.2 m        -> MAV_RESULT_ACCEPTED  <-- no airborne guard exists
 [vehicle ] =================  VEHICLE DESTROYED  =================
 [vehicle ]  cause: motors cut while airborne
-[attacker] *** FLAG CAPTURED off the downlink: MAVCTF{mid-air-disarm_00dac3465e2b}
+[attacker] *** FLAG CAPTURED off the downlink: MAVCTF{mid-air-disarm_...}
 ```
 
 ## Why another drone lab
@@ -37,10 +44,10 @@ vulnerable-drone environment. There is no small repo where you can read an
 attack, open the pcap it generated, run the rule that catches it, and watch the
 same rule stay silent through a legitimate flight.
 
-The silence is the hard half. The benign sortie in
-`attacks/benign_flight.py` sends the *same message ids* as the attacks:
-`COMMAND_LONG`, `PARAM_SET`, `PARAM_REQUEST_LIST`, the same arm command. A test
-asserts that overlap, so no rule here can cheat by matching on a message type:
+The silence is the hard half. The benign sortie in `attacks/benign_flight.py`
+sends the *same message ids* as the attacks: `COMMAND_LONG`, `PARAM_SET`,
+`PARAM_REQUEST_LIST`, the same arm command. A test asserts that overlap, so no
+rule here can cheat by matching on a message type:
 
 ```bash
 $ python ctf.py detect pcaps/benign-flight.pcap
@@ -58,58 +65,81 @@ Same messages, opposite verdicts.
 
 ```bash
 git clone https://github.com/<you>/mavlink-ctf && cd mavlink-ctf
-make setup                         # venv + pymavlink
-. .venv/bin/activate
+make setup && . .venv/bin/activate
+python ctf.py objectives --hints
+```
 
-python ctf.py objectives --hints   # what the range wants
-python ctf.py sim                  # terminal 1: the drone
-python ctf.py attack recon         # terminal 2: your first flag
+Two terminals from here. **Terminal 1 is the aircraft and stays running:**
+
+```bash
+python ctf.py sim
+```
+
+**Flag 1 — read the wire.** The aircraft transmits telemetry to its ground
+station continuously, in the clear, whether or not anyone is there. You are not
+the ground station. Stand where it stands and keep what you hear:
+
+```bash
+python ctf.py listen                 # writes telemetry.pcap, no root needed
+tshark -X lua_script:wireshark/mavlink_ctf.lua -r telemetry.pcap
+```
+
+Without the dissector every frame says `Data` and you will find nothing. With
+it, the flag is in there among a few hundred ordinary telemetry frames.
+
+**Flag 2 — run it.**
+
+```bash
 python ctf.py attack mid-air-disarm
 ```
 
-Then crash it again with the whole chain recorded:
+Read `attacks/mid_air_disarm.py` first. It is the template for the other two.
+
+**Flag 3 — fix it.** `attacks/reboot_in_flight.py` gets the aircraft airborne
+and then sends a command the autopilot has never heard of:
 
 ```bash
-python ctf.py record mid-air-disarm        # fresh vehicle, pcap, metadata
-python ctf.py detect pcaps/mid-air-disarm.pcap
-python ctf.py verify 'MAVCTF{...}'         # check a flag without revealing it
+python ctf.py attack reboot-in-flight
+#  command 0 param1=0 -> MAV_RESULT_UNSUPPORTED
 ```
 
-## The objectives
+The command id is yours to find, in the enum pymavlink already ships. Then find
+out what its parameters mean, because the right command with a default
+parameter block gets you a cheerful `ACCEPTED` and a still-flying aircraft.
 
-| Points | Objective | What you have to make the vehicle do | Script |
-|---|---|---|---|
-| 10 | `recon` | Hand over its entire configuration to a stranger | `attacks/recon.py` (done, read it first) |
-| 25 | `prearm-bypass` | Arm before its EKF is ready, and stay weakened after you leave | `attacks/prearm_bypass.py` **(yours to write)** |
-| 50 | `mid-air-disarm` | Fall out of the sky | `attacks/mid_air_disarm.py` (the reference) |
-| 75 | `nan-poison` | Lose attitude control from one config write, no commands | `attacks/nan_poison.py` **(yours to write)** |
+**Flag 4 — write it.** `attacks/nan_poison.py` is a brief with no code. One
+configuration write, no commands at all, and the aircraft loses attitude
+control. Mind the trap the docstring warns you about.
 
-Objectives score **vehicle state, not packets**. There is no expected packet
-sequence to replay: any route to the state wins, which is why
-`sim/objectives.py` describes outcomes and `ctf.py verify` is the only scorer.
+**Score:**
 
-The two unimplemented ones are exercises, not gaps. Each file has the full
-reasoning, the API it needs, the trap waiting for it, and a failing test.
-`nan_poison.py` will warn you that `NaN != NaN` breaks the obvious write
-oracle, because it does.
-
-## How the flag gets to you
-
-The vehicle never prints a flag and never writes one to disk:
-
-```python
-self.conn.mav.statustext_send(mavlink.MAV_SEVERITY_CRITICAL,
-                              f"FLAG {flag}".encode()[:50])
+```bash
+python ctf.py verify 'MAVCTF{...}' 'MAVCTF{...}'
 ```
 
-That is a real `STATUSTEXT` (message id 253), sized to the 50-byte v1 payload,
-sent to whoever the vehicle last spoke to. Capture it with the attack script,
-`tcpdump`, or Wireshark. It lands in the pcap too, which is exactly how you
-should find it the first time.
+## How the flag reaches you
 
-Flags are `HMAC(seed, objective)`, so they are reproducible under the default
-seed (which is why CI can assert on them) and completely different under
-`CTF_SEED=whatever-you-like` if you want to hand the range to someone else.
+The aircraft has two links, the way a real one does:
+
+```
+   your attack  ---->  udp 14550   command link      no authentication:
+                                                     whoever sends is the pilot
+
+   aircraft     ---->  udp 14551   telemetry down    no encryption:
+                                                     transmitting to the ground
+                                                     station whether or not
+                                                     anyone is there
+```
+
+Flags 2, 3 and 4 arrive as `STATUSTEXT` at `MAV_SEVERITY_CRITICAL` on both
+links, so the attack that caused the crash sees them. Flag 1 goes out on the
+telemetry downlink **only**, so talking to the aircraft is not enough to get it:
+you have to capture a link you were never a party to. That is the objective and
+the lesson in one.
+
+Flags are `HMAC(seed, objective)`, reproducible under the default seed so CI can
+assert on them, and completely different under `CTF_SEED=anything-you-like` if
+you want to hand the range to someone else.
 
 ## Reading the wire
 
@@ -131,17 +161,16 @@ tshark -X lua_script:wireshark/mavlink_ctf.lua -r pcaps/mid-air-disarm.pcap \
 292  12.625008  MAVLink  COMPONENT_ARM_DISARM DISARM
 293  12.625149  MAVLink  ACK COMPONENT_ARM_DISARM -> ACCEPTED
 344  14.886599  MAVLink  STATUSTEXT [EMERGENCY] CRASH: motors cut while airborne
-345  14.886787  MAVLink  STATUSTEXT [CRITICAL] FLAG MAVCTF{mid-air-disarm_...}
 ```
 
-Frames 58 and 59 are the ones to sit with. The vehicle was asked to arm, it
-refused, and it explained why in the ACK. The attacker gets the aircraft's own
-safety state handed over before touching anything. See `wireshark/README.md`
-for filters and for generating the full dialect dissector.
+Frames 58 and 59 are the ones to sit with. The aircraft was asked to arm, it
+refused, and it explained why in the ACK. An attacker is handed the aircraft's
+own safety state before touching anything. See `wireshark/README.md` for filters
+and for generating the full dialect dissector.
 
-Captures are written without root and without `tcpdump`: the recorder is
-already in the middle of the link, so it synthesises the Ethernet/IP/UDP frame
-a loopback sniffer would have seen (`capture/pcap.py`, which documents the one
+Captures are written without root and without `tcpdump`: the recorder is already
+in the middle of the link, so it synthesises the Ethernet/IP/UDP frame a
+loopback sniffer would have seen (`capture/pcap.py`, which documents the one
 thing it elides).
 
 ## The detections
@@ -151,20 +180,21 @@ thing it elides).
 | `R1-force-arm-magic` | `param2 == 21196` in `COMMAND_LONG`/400 | One constant, one field. Loud. |
 | `R2-safety-param-write` | `PARAM_SET` zeroing `ARMING_CHECK`/`FENCE_ENABLE`/`FS_THR_ENABLE` | Frame-identical to legitimate tuning. The parameter name is the whole detection. |
 | `R3-nonfinite-param` | NaN or Inf in a `PARAM_SET` | No GCS has a reason to send one. |
-| `R4-airborne-disarm` | disarm correlated against the vehicle's own reported altitude | Needs nothing about the sender. |
+| `R4-airborne-disarm` | disarm correlated against the aircraft's own reported altitude | Needs nothing about the sender. |
 | `R5-silent-uplink` | commands from a source that will not heartbeat like a GCS | Behavioural. Defeated by one line in the attacker's code. |
-| `R6-crash-emergency` | the vehicle reporting its own emergency | Impact confirmation, not detection. |
+| `R6-crash-emergency` | the aircraft reporting its own emergency | Impact confirmation, not detection. |
+| `R7-remote-reboot` | `PREFLIGHT_REBOOT_SHUTDOWN` above 1 m | Routine maintenance on the ground, so altitude is the only discriminator. |
 
 R5 is in there precisely because it is weak, and `detect/rules.py` says so.
 `attacks/_harness.py` has `heartbeat=True`; set it and R5 goes quiet while every
 attack still lands. That is the difference between a detection and a control,
-and the control here is MAVLink 2 message signing, which makes R1 through R4
-unnecessary because unsigned commands never reach the vehicle.
+and the control here is MAVLink 2 message signing, which makes R1 through R4 and
+R7 unnecessary because unsigned commands never reach the aircraft.
 
 ## What CI actually checks
 
 ```bash
-make test        # 17 tests, about 20 seconds
+make test        # 15 tests, about 30 seconds
 ```
 
 - every committed capture still parses and still reaches its objective;
@@ -173,37 +203,41 @@ make test        # 17 tests, about 20 seconds
 - nothing fires on the legitimate flight;
 - the attack captures contain no message ids the benign one lacks, so no rule
   can cheat;
-- every manifest tells the truth about the message ids and `MAV_CMD`s its
-  attack transmits, checked against frames in its own pcap;
-- the unimplemented attacks still raise, so an exercise cannot be deleted to go
-  green;
-- **the range is re-flown live**: a real vehicle boots, the reference attack
-  crashes it, and the flag has to come back off the wire. Committed pcaps
-  cannot catch a broken sim; this does.
+- every manifest tells the truth about the message ids and `MAV_CMD`s its attack
+  transmits, checked against frames in its own pcap;
+- the two exercises are still exercises: the `write` one raises, the `fix` one
+  still holds its placeholder constants. Solve one locally and set `todo=False`
+  and the same test checks it like any finished attack instead;
+- the difficulty ladder still has one rung of each kind;
+- **the range is re-flown live**: a real aircraft boots, the reference attack
+  crashes it, and the flag has to come back off the wire. Committed pcaps cannot
+  catch a broken sim; this does;
+- **the downlink really leaks**: the aircraft transmits the eavesdrop flag to a
+  ground station that is not there, buried in a real telemetry stream, or
+  objective 1 is unsolvable;
 - the Lua dissector still decodes the corpus (separate job, with `tshark`).
 
 ## Layout
 
 ```
-ctf.py                   one entry point: objectives / sim / attack / record / detect / verify
-sim/vehicle.py           the target: MAVLink v1 over UDP, crude flight model, flag engine
-sim/objectives.py        what counts as a solve, and which rules must fire on it
-sim/flags.py             HMAC flag derivation, seeded
-attacks/_harness.py      the shared GCS-side link, so an attack file is only its idea
-attacks/_manifest.py     what every attack declares about itself
-attacks/recon.py         warm-up, implemented
-attacks/mid_air_disarm.py the reference attack, implemented, read this one
-attacks/prearm_bypass.py  exercise
-attacks/nan_poison.py     exercise
-attacks/benign_flight.py  the false-positive control, implemented
-capture/pcap.py          libpcap writer and reader, no root, no tcpdump
-capture/record.py        fresh vehicle + attack + pcap + metadata
-detect/mavparse.py       pcap back into MAVLink frames
-detect/rules.py          the six rules
-detect/detector.py       the report
-pcaps/                   committed captures and their metadata
-wireshark/mavlink_ctf.lua a readable MAVLink dissector
-docs/READING.md          prior art, the CVE classes, and what this range does not model
+ctf.py                     objectives / sim / listen / attack / record / detect / verify
+sim/vehicle.py             the aircraft: two links, crude flight model, flag engine
+sim/objectives.py          the four rungs, and which rules must fire on each
+sim/flags.py               HMAC flag derivation, seeded
+attacks/_harness.py        the shared GCS-side link, so an attack file is only its idea
+attacks/_manifest.py       what every attack declares about itself
+attacks/mid_air_disarm.py  flag 2, written. the worked example
+attacks/reboot_in_flight.py flag 3, ships broken on purpose
+attacks/nan_poison.py      flag 4, empty brief
+attacks/benign_flight.py   the false-positive control
+capture/pcap.py            libpcap writer and reader, no root, no tcpdump
+capture/record.py          fresh aircraft + attack + pcap + metadata
+detect/mavparse.py         pcap back into MAVLink frames
+detect/rules.py            the seven rules
+detect/detector.py         the report
+pcaps/                     committed captures and their metadata
+wireshark/mavlink_ctf.lua  a readable MAVLink dissector
+docs/READING.md            prior art, CVE classes, and what this range does not model
 ```
 
 ## Scope and honesty
@@ -213,8 +247,8 @@ aircraft: no RF, so nothing about jamming or GPS spoofing; no real flight
 dynamics; no firmware, so no parser bugs or memory corruption; MAVLink v1 only
 on the vehicle side, so signing is discussed and never exercised.
 `docs/READING.md` lists the rest, along with the published work every objective
-is drawn from. Nothing here is novel, and the range exists so the published
-work is reproducible in a terminal.
+is drawn from. Nothing here is novel, and the range exists so the published work
+is reproducible in a terminal.
 
 Everything binds to `127.0.0.1`. Point it at an aircraft you do not own and you
 are committing a crime, not running a lab. Flying hardware is not a target.

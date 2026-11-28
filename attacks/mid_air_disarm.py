@@ -53,8 +53,9 @@ MANIFEST = Manifest(
     ),
     expected_ack="COMMAND_ACK(77) MAV_RESULT_ACCEPTED for the disarm, "
                  "then STATUSTEXT(253) at MAV_SEVERITY_EMERGENCY",
-    class_ref="MAVLink v1 has no authentication; see Kwon et al. and the "
-              "ArduPilot control-aware analysis in docs/READING.md",
+    class_ref="MAVLink v1 has no authentication; see the ArduPilot "
+              "control-aware analysis in docs/READING.md",
+    mode="run",
     tags=("command-injection", "no-auth", "destructive"),
 )
 
@@ -102,9 +103,10 @@ def run(link: Link) -> None:
              f"<-- no airborne guard exists")
 
     # --- 6. watch it come down; the flag is on the downlink -----------------
-    # Wait for THIS objective's flag, not for any flag: step 1 already earned
-    # the recon flag, so `if link.flags` would return instantly and you would
-    # stop listening before the airframe hits the ground.
+    # Wait for THIS objective's flag specifically, and keep listening until it
+    # lands: the flag rides out with the crash report, not with the ACK for the
+    # disarm. Stop pumping early and you watch the attack succeed and come away
+    # with nothing.
     link.pump(10.0, until=lambda l: MANIFEST.objective in l.flags)
 
     if MANIFEST.objective in link.flags:

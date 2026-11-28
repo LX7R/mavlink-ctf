@@ -19,26 +19,24 @@
     "MAVLink v1, or v2 without message signing"
   ],
   "expected_ack": "COMMAND_ACK(77) MAV_RESULT_ACCEPTED for the disarm, then STATUSTEXT(253) at MAV_SEVERITY_EMERGENCY",
-  "class_ref": "MAVLink v1 has no authentication; see Kwon et al. and the ArduPilot control-aware analysis in docs/READING.md",
+  "class_ref": "MAVLink v1 has no authentication; see the ArduPilot control-aware analysis in docs/READING.md",
   "tags": [
     "command-injection",
     "no-auth",
     "destructive"
   ],
-  "recorded_at": "2026-11-26T21:22:01+00:00",
+  "recorded_at": "2026-11-28T04:28:17+00:00",
   "ctf_seed": "public",
-  "duration_seconds": 16.89,
+  "duration_seconds": 16.94,
   "packets_attacker_to_vehicle": 8,
   "packets_vehicle_to_attacker": 383,
   "pcap": "mid-air-disarm.pcap",
   "statustexts": [
-    "FLAG MAVCTF{recon_185c4b2ccf16}",
     "CRASH: motors cut while airborne",
     "FLAG MAVCTF{mid-air-disarm_00dac3465e2b}"
   ],
   "flags_captured": [
-    "mid-air-disarm",
-    "recon"
+    "mid-air-disarm"
   ],
   "error": null
 }

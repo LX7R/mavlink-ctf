@@ -6,7 +6,8 @@ PY   ?= $(VENV)/bin/python
 help:
 	@echo "make setup       create .venv and install pymavlink + pytest"
 	@echo "make objectives  list the objectives"
-	@echo "make sim         start the target vehicle on udp 14550"
+	@echo "make sim         start the target aircraft on udp 14550"
+	@echo "make listen      record its telemetry downlink to telemetry.pcap"
 	@echo "make record      re-record every implemented attack into pcaps/"
 	@echo "make detect      run the detections over every committed capture"
 	@echo "make test        the full suite, including the live range test"
@@ -21,8 +22,10 @@ objectives:
 sim:
 	$(PY) ctf.py sim
 
+listen:
+	$(PY) ctf.py listen
+
 record:
-	$(PY) ctf.py record recon
 	$(PY) ctf.py record mid-air-disarm
 	$(PY) ctf.py record benign-flight
 
