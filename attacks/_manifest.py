@@ -29,7 +29,7 @@ class Manifest:
     preconditions: tuple[str, ...] = ()
     expected_ack: str = ""
     class_ref: str = ""                 # CVE / paper / advisory this mirrors
-    author: str = "lxr"
+    author: str = "LX7R"
     benign: bool = False                # true = false-positive control traffic
     mode: str = "run"                   # run | fix | write (see sim/objectives)
     todo: bool = False                  # true = still an exercise, not finished
