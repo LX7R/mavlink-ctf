@@ -29,11 +29,15 @@ cp wireshark/mavlink_ctf.lua ~/.local/lib/wireshark/plugins/
 
 ### "You don't have permission to read the file"
 
-Ubuntu 26.04 confines tshark with an enforcing AppArmor profile that permits
-reads only under `/tmp` and `/usr/share/wireshark`. Your clone is neither, so
-tshark refuses a capture you own, with a message that looks like a file mode
-problem and is not one. The same tshark binary on 24.04 reads it fine. Stage
-the two files where the profile allows:
+Ubuntu 26.04 confines tshark with an enforcing AppArmor profile,
+`/etc/apparmor.d/tshark` plus a `tshark//dumpcap` child. The profile carries no
+file read rules of its own: reads under `/tmp` come from
+`include <abstractions/user-tmp>`, and nothing in it grants your home
+directory. So tshark is denied a capture you own and reports it as a permission
+error, which it is, but not the kind the message suggests. Verified on Ubuntu
+26.04.1 with TShark 4.6.4; the same binary on 24.04 reads the clone fine.
+
+Stage the two files where the profile already permits reads:
 
 ```bash
 mkdir -p /tmp/mavctf
@@ -41,11 +45,17 @@ cp wireshark/mavlink_ctf.lua pcaps/mid-air-disarm.pcap /tmp/mavctf/
 tshark -X lua_script:/tmp/mavctf/mavlink_ctf.lua -r /tmp/mavctf/mid-air-disarm.pcap
 ```
 
-The CI job in this repo takes that route, because it needs no privileges. If
-you would rather grant the profile your home directory once, find its local
-include with `ls /etc/apparmor.d/local/` and add `owner @{HOME}/** r,` to it,
-then reload with `apparmor_parser -r` on the profile. Keep the `owner`
-keyword: without it you have just let tshark read every user's files.
+The CI job in this repo takes that route, because it needs no privileges. To
+grant your own files instead, the profile ends its top-level block with
+`include if exists <local/tshark>`, so create that file once:
+
+```bash
+echo 'owner @{HOME}/** r,' | sudo tee /etc/apparmor.d/local/tshark
+sudo apparmor_parser -r /etc/apparmor.d/tshark
+```
+
+Keep the `owner` keyword. Without it you have just let tshark read every
+user's files.
 
 ## 2. The generated dissector, for real work
 

@@ -64,20 +64,13 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y tshark
 
       # Ubuntu 26.04 confines tshark with an enforcing AppArmor profile that
-      # permits reads only under /tmp and /usr/share/wireshark, so the checkout
-      # itself is off limits. Stage the two inputs where the profile allows.
+      # grants no read access to the checkout: /tmp is reachable only because
+      # the profile includes abstractions/user-tmp. Stage the inputs there.
+      # See wireshark/README.md for the profile detail and the alternative.
       - name: stage inputs where AppArmor lets tshark read them
         run: |
           mkdir -p /tmp/mavctf
           cp wireshark/mavlink_ctf.lua pcaps/mid-air-disarm.pcap /tmp/mavctf/
-
-      - name: apparmor context (temporary, to document the real paths)
-        run: |
-          . /etc/os-release; echo "runner: $PRETTY_NAME"; tshark --version | head -1
-          echo "--- read rules in the profile"
-          sudo grep -nE '^\s*(owner )?[@/].*\br\b,' /etc/apparmor.d/tshark || echo none
-          echo "--- local include mechanism"
-          sudo grep -nE 'include|abi' /etc/apparmor.d/tshark || echo none
 
       # The Lua dissector is part of the deliverable: if it stops decoding the
       # committed captures, the pcaps stop being readable evidence.
