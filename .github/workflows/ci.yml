@@ -74,9 +74,10 @@ jobs:
       - name: apparmor context (temporary, to document the real paths)
         run: |
           . /etc/os-release; echo "runner: $PRETTY_NAME"; tshark --version | head -1
-          echo "--- aa-status"; sudo aa-status 2>&1 | grep -iE 'shark|dumpcap' || echo none
-          echo "--- profiles"; ls /etc/apparmor.d/ | grep -iE 'shark|wireshark' || echo none
-          echo "--- local includes"; ls /etc/apparmor.d/local/ 2>/dev/null || echo none
+          echo "--- read rules in the profile"
+          sudo grep -nE '^\s*(owner )?[@/].*\br\b,' /etc/apparmor.d/tshark || echo none
+          echo "--- local include mechanism"
+          sudo grep -nE 'include|abi' /etc/apparmor.d/tshark || echo none
 
       # The Lua dissector is part of the deliverable: if it stops decoding the
       # committed captures, the pcaps stop being readable evidence.
