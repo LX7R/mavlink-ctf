@@ -27,6 +27,26 @@ mkdir -p ~/.local/lib/wireshark/plugins
 cp wireshark/mavlink_ctf.lua ~/.local/lib/wireshark/plugins/
 ```
 
+### "You don't have permission to read the file"
+
+Ubuntu 26.04 confines tshark with an enforcing AppArmor profile that permits
+reads only under `/tmp` and `/usr/share/wireshark`. Your clone is neither, so
+tshark refuses a capture you own, with a message that looks like a file mode
+problem and is not one. The same tshark binary on 24.04 reads it fine. Stage
+the two files where the profile allows:
+
+```bash
+mkdir -p /tmp/mavctf
+cp wireshark/mavlink_ctf.lua pcaps/mid-air-disarm.pcap /tmp/mavctf/
+tshark -X lua_script:/tmp/mavctf/mavlink_ctf.lua -r /tmp/mavctf/mid-air-disarm.pcap
+```
+
+The CI job in this repo takes that route, because it needs no privileges. If
+you would rather grant the profile your home directory once, find its local
+include with `ls /etc/apparmor.d/local/` and add `owner @{HOME}/** r,` to it,
+then reload with `apparmor_parser -r` on the profile. Keep the `owner`
+keyword: without it you have just let tshark read every user's files.
+
 ## 2. The generated dissector, for real work
 
 For anything outside this range, generate the full dialect:

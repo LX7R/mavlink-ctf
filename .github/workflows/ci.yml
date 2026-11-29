@@ -63,12 +63,27 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y tshark
 
+      # Ubuntu 26.04 confines tshark with an enforcing AppArmor profile that
+      # permits reads only under /tmp and /usr/share/wireshark, so the checkout
+      # itself is off limits. Stage the two inputs where the profile allows.
+      - name: stage inputs where AppArmor lets tshark read them
+        run: |
+          mkdir -p /tmp/mavctf
+          cp wireshark/mavlink_ctf.lua pcaps/mid-air-disarm.pcap /tmp/mavctf/
+
+      - name: apparmor context (temporary, to document the real paths)
+        run: |
+          . /etc/os-release; echo "runner: $PRETTY_NAME"; tshark --version | head -1
+          echo "--- aa-status"; sudo aa-status 2>&1 | grep -iE 'shark|dumpcap' || echo none
+          echo "--- profiles"; ls /etc/apparmor.d/ | grep -iE 'shark|wireshark' || echo none
+          echo "--- local includes"; ls /etc/apparmor.d/local/ 2>/dev/null || echo none
+
       # The Lua dissector is part of the deliverable: if it stops decoding the
       # committed captures, the pcaps stop being readable evidence.
       - name: dissector decodes the corpus
         run: |
-          out=$(tshark -X lua_script:wireshark/mavlink_ctf.lua \
-                       -r pcaps/mid-air-disarm.pcap)
+          out=$(tshark -X lua_script:/tmp/mavctf/mavlink_ctf.lua \
+                       -r /tmp/mavctf/mid-air-disarm.pcap)
           echo "$out" | head -40
           echo "$out" | grep -q "FORCE 21196" \
             || { echo "dissector did not decode the force-arm"; exit 1; }
