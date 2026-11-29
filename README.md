@@ -18,6 +18,10 @@ to the wire, you do not get the flag.
 
 No radio, no airframe, no SITL install, one dependency.
 
+A full walkthrough is in [docs/WRITEUP.md](docs/WRITEUP.md): what is actually
+broken in a drone's control link, then each objective and how it is found. It
+explains flags 1 and 2 completely and leaves 3 and 4 unsolved on purpose.
+
 ```
 [attacker] arm (param2 = 21196)    -> MAV_RESULT_ACCEPTED
 [attacker] NAV_TAKEOFF 30 m        -> MAV_RESULT_ACCEPTED
@@ -237,6 +241,7 @@ detect/rules.py            the seven rules
 detect/detector.py         the report
 pcaps/                     committed captures and their metadata
 wireshark/mavlink_ctf.lua  a readable MAVLink dissector
+docs/WRITEUP.md            the walkthrough: the mechanism, then all four objectives
 docs/READING.md            prior art, CVE classes, and what this range does not model
 ```
 
